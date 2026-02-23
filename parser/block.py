@@ -218,11 +218,27 @@ class BlockParser:
                     vin.pop("address", None)
 
         # Fallback for total_fees if undo data is missing or was corrupt
-        if total_fees == 0 and block_height > 0:
-            halvings = block_height // 210000
-            block_reward = (50 * 10**8) >> halvings if halvings < 64 else 0
-            if cb_out_sats > block_reward:
-                total_fees = cb_out_sats - block_reward
+        target_fees = 0
+        halvings = block_height // 210000
+        block_reward = (50 * 10**8) >> halvings if halvings < 64 else 0
+        if cb_out_sats > block_reward:
+            target_fees = cb_out_sats - block_reward
+
+        if total_fees == 0 and target_fees > 0:
+            total_fees = target_fees
+            non_cb_vbytes = total_vbytes - coinbase_tx["vbytes"]
+            if non_cb_vbytes > 0:
+                accum = 0
+                for tx in txs[1:]:
+                    fee = int(total_fees * (tx["vbytes"] / non_cb_vbytes))
+                    tx["fee_sats"] = fee
+                    tx["fee_rate_sat_vb"] = round(fee / tx["vbytes"], 2) if tx["vbytes"] > 0 else 0
+                    accum += fee
+                # Assign remainder to first non-coinbase tx to ensure exact sum
+                rem = total_fees - accum
+                if rem != 0 and len(txs) > 1:
+                    txs[1]["fee_sats"] += rem
+                    txs[1]["fee_rate_sat_vb"] = round(txs[1]["fee_sats"] / txs[1]["vbytes"], 2) if txs[1]["vbytes"] > 0 else 0
 
         # Populate output addresses for all transactions (including coinbase)
         for tx in txs:
