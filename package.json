@@ -1,0 +1,29 @@
+{
+  "name": "challenge-1",
+  "version": "1.0.0",
+  "description": "[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/BdrW_bK5) # Week 1 Challenge: Chain Lens",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SummerOfBitcoin/2026-developer-challenge-1-chain-lens-shreyansh-malviya.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/SummerOfBitcoin/2026-developer-challenge-1-chain-lens-shreyansh-malviya/issues"
+  },
+  "homepage": "https://github.com/SummerOfBitcoin/2026-developer-challenge-1-chain-lens-shreyansh-malviya#readme",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "multer": "^2.0.2"
+  }
+}

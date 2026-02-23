@@ -17,4 +17,7 @@ for gz in fixtures/blocks/*.dat.gz; do
   fi
 done
 
+echo "Installing Node dependencies..."
+npm install
+
 echo "Setup complete"

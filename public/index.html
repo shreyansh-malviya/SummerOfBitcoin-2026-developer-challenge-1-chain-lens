@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chain Lens - Bitcoin Visualizer</title>
+    <style>
+        @font-face {
+            font-family: 'Inter';
+            src: local('Inter'), local('system-ui');
+        }
+
+        @font-face {
+            font-family: 'Outfit';
+            src: local('Outfit'), local('system-ui');
+        }
+    </style>
+    <link rel="stylesheet" href="style.css">
+    <script src="d3.v7.min.js"></script>
+    <script src="lucide.min.js"></script>
+</head>
+
+<body>
+    <div class="glow-bg"></div>
+    <div class="grid-bg"></div>
+
+    <header>
+        <div class="logo">
+            <i data-lucide="hexagon" class="logo-icon"></i>
+            <h1>Chain <span>Lens</span></h1>
+        </div>
+        <div class="search-bar" style="flex-direction: column; align-items: flex-end;">
+            <div style="display: flex; gap: 1rem; margin-bottom: 0.5rem; font-size: 0.85rem;">
+                <button id="tab-fixture" class="tab-btn active">Fixtures</button>
+                <button id="tab-paste" class="tab-btn">Paste TX</button>
+                <button id="tab-upload" class="tab-btn">Upload Block</button>
+            </div>
+
+            <div id="panel-fixture" class="input-panel active" style="display: flex; gap: 1rem;">
+                <select id="fixture-selector">
+                    <option value="">Select a Fixture...</option>
+                    <optgroup label="Transactions" id="tx-group"></optgroup>
+                    <optgroup label="Blocks" id="block-group"></optgroup>
+                </select>
+                <button id="analyze-btn" class="cyber-btn">Analyze</button>
+            </div>
+
+            <div id="panel-paste" class="input-panel hidden" style="display: flex; gap: 1rem;">
+                <textarea id="paste-input"
+                    placeholder='Paste JSON fixture:&#10;{"raw_tx": "02000000...", "prevouts": [{"txid": "...", "vout": 0, "value_sats": 123456, "script_pubkey_hex": "..."}]}'></textarea>
+                <button id="paste-analyze-btn" class="cyber-btn">Parse TX</button>
+            </div>
+
+            <div id="panel-upload" class="input-panel hidden" style="display: flex; gap: 1rem; align-items: stretch;">
+                <div style="display: flex; flex-direction: column; gap: 0.5rem; flex: 1; min-width: 250px;">
+                    <label class="custom-file-upload">
+                        <input type="file" id="blk-file" accept=".dat" />
+                        <i data-lucide="file-output" style="width:16px;"></i> <span id="lbl-blk">Upload blk*.dat</span>
+                    </label>
+                    <label class="custom-file-upload">
+                        <input type="file" id="rev-file" accept=".dat" />
+                        <i data-lucide="file-output" style="width:16px;"></i> <span id="lbl-rev">Upload rev*.dat
+                            (Optional)</span>
+                    </label>
+                    <label class="custom-file-upload">
+                        <input type="file" id="xor-file" accept=".dat" />
+                        <i data-lucide="file-output" style="width:16px;"></i> <span id="lbl-xor">Upload xor.dat</span>
+                    </label>
+                </div>
+                <button id="upload-analyze-btn" class="cyber-btn" style="height: auto;">Scan Block</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="app-content">
+        <!-- Loading State -->
+        <div id="loading" class="hidden">
+            <div class="spinner"></div>
+            <p>Scanning the Blockchain...</p>
+        </div>
+
+        <!-- Dashboard (Hidden by default) -->
+        <div id="dashboard" class="hidden">
+            <!-- Metadata Row -->
+            <div class="row info-row">
+                <div class="glass-card stat-card">
+                    <h3 class="val-with-info">Total Value <i data-lucide="info" class="info-icon"></i>
+                        <div class="tooltip">The combined output value transferred in this block or transaction
+                            (excluding change if unknown).</div>
+                    </h3>
+                    <div class="stat-value" id="stat-value">--</div>
+                    <div class="stat-unit" id="stat-value-sats">Sats</div>
+                </div>
+                <div class="glass-card stat-card">
+                    <h3 class="val-with-info">VBytes / Weight <i data-lucide="info" class="info-icon"></i>
+                        <div class="tooltip">Virtual bytes (vBytes) and Weight Units (WU) measure the space taken up by
+                            the data on the blockchain.</div>
+                    </h3>
+                    <div class="stat-value" id="stat-size">--</div>
+                    <div class="stat-unit" id="stat-size-desc">--</div>
+                </div>
+                <div class="glass-card stat-card">
+                    <h3 class="val-with-info">Total Fees <i data-lucide="info" class="info-icon"></i>
+                        <div class="tooltip">The amount paid to miners for processing the transactions. Without undo
+                            data, block fees are derived from the coinbase reward.</div>
+                    </h3>
+                    <div class="stat-value neon-orange" id="stat-fees">--</div>
+                    <div class="stat-unit" id="stat-fees-sats">Sats</div>
+                </div>
+                <div class="glass-card stat-card">
+                    <h3 class="val-with-info">Fee Rate <i data-lucide="info" class="info-icon"></i>
+                        <div class="tooltip">The fee paid per virtual byte (sat/vB). Higher fee rates generally result
+                            in faster confirmations.</div>
+                    </h3>
+                    <div class="stat-value neon-yellow" id="stat-fee-rate">--</div>
+                    <div class="stat-unit">sat/vB</div>
+                </div>
+            </div>
+
+            <div class="row split-layout">
+                <div class="panel glass-card">
+                    <h2><i data-lucide="layers"></i> Raw Structure</h2>
+                    <div id="byte-landscape"></div>
+                    <div id="warnings-box" class="warnings hidden"></div>
+                </div>
+                <div class="panel glass-card">
+                    <h2><i data-lucide="git-merge"></i> Value Flow</h2>
+                    <div id="value-flow"></div>
+                </div>
+            </div>
+
+            <div class="row" id="single-tx-info-row" class="hidden">
+                <div class="panel glass-card wide" style="margin-bottom: 1.5rem;">
+                    <h2><i data-lucide="info"></i> Transaction Details</h2>
+                    <div id="single-tx-info" style="font-size: 0.95rem; color: #e4e4e7; line-height: 1.6;"></div>
+                </div>
+            </div>
+
+            <div class="row" id="block-txs-row" class="hidden">
+                <div class="panel glass-card wide">
+                    <h2><i data-lucide="box"></i> Block Contents</h2>
+                    <div id="block-info"></div>
+                    <div id="block-tx-list"
+                        style="margin-top: 1.5rem; max-height: 400px; overflow-y: auto; border: 1px solid var(--glass-border); border-radius: 8px; padding: 1rem; background: rgba(0,0,0,0.2);">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="script.js" type="module"></script>
+</body>
+
+</html>
